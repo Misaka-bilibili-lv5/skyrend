@@ -4,12 +4,13 @@
   "version": "${version}",
   "name": "Skyrend",
   "description": "A sword that does not cut. It judges the sky.",
-  "authors": ["you"],
+  "authors": ["Misaka"],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.skyrend.Skyrend"]
   },
+  "mixins": ["skyrend.mixins.json"],
   "depends": {
     "fabricloader": ">=0.15",
     "fabric-api": "*",
