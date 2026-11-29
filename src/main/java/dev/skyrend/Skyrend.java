@@ -1,7 +1,9 @@
 package dev.skyrend;
 
 import dev.skyrend.item.VerdictOfFirmamentItem;
+import dev.skyrend.world.FirmamentEngine;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemGroups;
@@ -29,5 +31,6 @@ public class Skyrend implements ModInitializer {
     @Override
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(VERDICT));
+        ServerTickEvents.END_SERVER_TICK.register(FirmamentEngine::tick);
     }
 }
