@@ -17,6 +17,7 @@ import java.util.List;
 public final class FirmamentRenderer {
 
     private static final long LIFE_MS = 14000L;
+    private static final double TAU = Math.PI * 2.0;
 
     private static final class Beam {
         final Vec3d center;
@@ -31,6 +32,30 @@ public final class FirmamentRenderer {
 
     public static void start(Vec3d center, double maxRadius) {
         BEAMS.add(new Beam(center, System.currentTimeMillis(), maxRadius));
+    }
+
+    public static float getSkyDarken() {
+        long now = System.currentTimeMillis();
+        float max = 0f;
+        for (Beam b : BEAMS) {
+            double age = (now - b.t0) / 1000.0;
+            double life = 1.0 - Math.min(1.0, (now - b.t0) / (double) LIFE_MS);
+            float v = (float) (life * Math.min(1.0, age * 4.0));
+            if (v > max) max = v;
+        }
+        return max;
+    }
+
+    public static float getShake() {
+        long now = System.currentTimeMillis();
+        float max = 0f;
+        for (Beam b : BEAMS) {
+            double age = (now - b.t0) / 1000.0;
+            double life = 1.0 - Math.min(1.0, (now - b.t0) / (double) LIFE_MS);
+            float v = (float) (life * Math.max(0.0, 1.0 - age * 0.55));
+            if (v > max) max = v;
+        }
+        return max;
     }
 
     public static void render(MatrixStack matrices, Vec3d camPos) {
@@ -59,39 +84,49 @@ public final class FirmamentRenderer {
             double pz = b.center.z - camPos.z;
 
             double bottom = -64 - py;
-            double top = 320 - py;
+            double top = 340 - py;
 
-            float w = 5.0f;
-            float aBottom = (float) (0.85 * life);
-            float aTop = 0.0f;
+            float pulse = (float) (0.72 + 0.28 * Math.sin(age * 17.0));
+            float fade = (float) life;
 
-            float r = 0.72f, g = 0.42f, bl = 1.0f;
+            double skyY = 300 - py;
+            for (int i = 0; i < 4; i++) {
+                double rr = 34 + i * 20;
+                float aa = fade * (0.34f - i * 0.07f);
+                if (aa > 0.005f) ring(buf, mat, px, skyY, pz, rr, rr * 0.11, aa);
+            }
 
-            quad(buf, mat,
-                px - w, bottom, pz, px + w, bottom, pz,
-                px + w, top, pz, px - w, top, pz,
-                r, g, bl, aBottom, aTop);
+            for (int i = 0; i < 3; i++) {
+                double rr = radius * (1.0 - i * 0.20);
+                if (rr < 0.5) continue;
+                float aa = fade * (0.55f - i * 0.14f);
+                ring(buf, mat, px, py + 0.25 + i * 0.08, pz, rr, rr * 0.09 + 0.7, aa);
+            }
 
-            quad(buf, mat,
-                px, bottom, pz - w, px, bottom, pz + w,
-                px, top, pz + w, px, top, pz - w,
-                r, g, bl, aBottom, aTop);
+            cylinder(buf, mat, px, py, pz, 11.0, bottom, top, 0.50f, 0.16f, 1.00f, 0.26f * fade, 0.0f, 24);
+            cylinder(buf, mat, px, py, pz, 3.6, bottom, top, 0.86f, 0.52f, 1.00f, 0.58f * fade * pulse, 0.0f, 18);
+            cylinder(buf, mat, px, py, pz, 1.4, bottom, top, 1.00f, 0.96f, 1.00f, 0.92f * fade * pulse, 0.0f, 12);
 
-            float coreW = 1.6f;
-            float aCore = (float) (0.95 * life);
-            quad(buf, mat,
-                px - coreW, bottom, pz, px + coreW, bottom, pz,
-                px + coreW, top, pz, px - coreW, top, pz,
-                1.0f, 0.96f, 1.0f, aCore, 0.0f);
+            for (int i = 0; i < 9; i++) {
+                double a = hash2(i, 1) * TAU;
+                double d = 9.0 + hash2(i, 2) * (b.maxRadius * 0.88);
+                double ox = Math.cos(a) * d;
+                double oz = Math.sin(a) * d;
+                double hTop = top * (0.30 + hash2(i, 3) * 0.68);
+                double w = 0.9 + hash2(i, 5) * 2.2;
+                float aw = fade * 0.42f * (0.45f + (float) hash2(i, 4) * 0.55f);
+                cylinder(buf, mat, px + ox, py, pz + oz, w, bottom, hTop, 0.80f, 0.42f, 1.00f, aw, 0.0f, 10);
+            }
 
-            quad(buf, mat,
-                px, bottom, pz - coreW, px, bottom, pz + coreW,
-                px, top, pz + coreW, px, top, pz - coreW,
-                1.0f, 0.96f, 1.0f, aCore, 0.0f);
-
-            if (radius > 1.0 && radius < b.maxRadius) {
-                ring(buf, mat, px, py + 0.3, pz, radius, radius * 0.06 + 0.8,
-                    (float) (0.9 * life));
+            for (int i = 0; i < 28; i++) {
+                double a = hash2(i, 11) * TAU;
+                double d = hash2(i, 12) * radius * 0.95;
+                double ox = Math.cos(a) * d;
+                double oz = Math.sin(a) * d;
+                double hTop = py + 6.0 + hash2(i, 13) * 26.0;
+                double w = 0.35 + hash2(i, 14) * 0.8;
+                float aw = fade * 0.55f * pulse;
+                cylinder(buf, mat, px + ox, py - 2.0, pz + oz, w, py - 2.0, hTop, 0.95f, 0.70f, 1.00f, aw, 0.0f, 6);
             }
         }
 
@@ -102,17 +137,24 @@ public final class FirmamentRenderer {
         RenderSystem.disableBlend();
     }
 
-    private static void quad(BufferBuilder buf, Matrix4f mat,
-                             double x1, double y1, double z1,
-                             double x2, double y2, double z2,
-                             double x3, double y3, double z3,
-                             double x4, double y4, double z4,
-                             float r, float g, float b,
-                             float aBottom, float aTop) {
-        buf.vertex(mat, (float) x1, (float) y1, (float) z1).color(r, g, b, aBottom);
-        buf.vertex(mat, (float) x2, (float) y2, (float) z2).color(r, g, b, aBottom);
-        buf.vertex(mat, (float) x3, (float) y3, (float) z3).color(r, g, b, aTop);
-        buf.vertex(mat, (float) x4, (float) y4, (float) z4).color(r, g, b, aTop);
+    private static void cylinder(BufferBuilder buf, Matrix4f mat,
+                                 double cx, double baseY, double cz,
+                                 double r, double y0, double y1,
+                                 float cr, float cg, float cb,
+                                 float aBottom, float aTop, int seg) {
+        for (int i = 0; i < seg; i++) {
+            double a0 = (i * TAU) / seg;
+            double a1 = ((i + 1) * TAU) / seg;
+            double x0 = cx + Math.cos(a0) * r;
+            double z0 = cz + Math.sin(a0) * r;
+            double x1 = cx + Math.cos(a1) * r;
+            double z1 = cz + Math.sin(a1) * r;
+
+            buf.vertex(mat, (float) x0, (float) y0, (float) z0).color(cr, cg, cb, aBottom);
+            buf.vertex(mat, (float) x1, (float) y0, (float) z1).color(cr, cg, cb, aBottom);
+            buf.vertex(mat, (float) x1, (float) y1, (float) z1).color(cr, cg, cb, aTop);
+            buf.vertex(mat, (float) x0, (float) y1, (float) z0).color(cr, cg, cb, aTop);
+        }
     }
 
     private static void ring(BufferBuilder buf, Matrix4f mat,
@@ -120,8 +162,8 @@ public final class FirmamentRenderer {
                              double radius, double width, float alpha) {
         int seg = 96;
         for (int i = 0; i < seg; i++) {
-            double a0 = (i * Math.PI * 2.0) / seg;
-            double a1 = ((i + 1) * Math.PI * 2.0) / seg;
+            double a0 = (i * TAU) / seg;
+            double a1 = ((i + 1) * TAU) / seg;
 
             double x0 = cx + Math.cos(a0) * radius;
             double z0 = cz + Math.sin(a0) * radius;
@@ -133,10 +175,17 @@ public final class FirmamentRenderer {
             double i1 = cx + Math.cos(a1) * (radius - width);
             double j1 = cz + Math.sin(a1) * (radius - width);
 
-            buf.vertex(mat, (float) i0, (float) cy, (float) j0).color(0.55f, 0.35f, 1.0f, 0.0f);
-            buf.vertex(mat, (float) x0, (float) cy, (float) z0).color(0.9f, 0.75f, 1.0f, alpha);
-            buf.vertex(mat, (float) x1, (float) cy, (float) z1).color(0.9f, 0.75f, 1.0f, alpha);
-            buf.vertex(mat, (float) i1, (float) cy, (float) j1).color(0.55f, 0.35f, 1.0f, 0.0f);
+            buf.vertex(mat, (float) i0, (float) cy, (float) j0).color(0.45f, 0.25f, 1.0f, 0.0f);
+            buf.vertex(mat, (float) x0, (float) cy, (float) z0).color(0.92f, 0.80f, 1.0f, alpha);
+            buf.vertex(mat, (float) x1, (float) cy, (float) z1).color(0.92f, 0.80f, 1.0f, alpha);
+            buf.vertex(mat, (float) i1, (float) cy, (float) j1).color(0.45f, 0.25f, 1.0f, 0.0f);
         }
+    }
+
+    private static double hash2(int a, int b) {
+        int h = a * 374761393 + b * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h = h ^ (h >>> 16);
+        return (h & 0xFFFF) / 65535.0;
     }
 }
