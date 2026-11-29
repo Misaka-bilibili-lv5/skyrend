@@ -1,6 +1,5 @@
 package dev.skyrend.world;
 
-import dev.skyrend.mixin.ChunkAccessor;
 import net.minecraft.block.Blocks;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -31,16 +30,15 @@ public class ShockFront {
     }
 
     private void buildTargets() {
-        int minSec = (int) Math.floor((center.x - maxRadius) / 16.0);
-        int maxSec = (int) Math.floor((center.x + maxRadius) / 16.0);
+        int minSecX = (int) Math.floor((center.x - maxRadius) / 16.0);
+        int maxSecX = (int) Math.floor((center.x + maxRadius) / 16.0);
         int minSecZ = (int) Math.floor((center.z - maxRadius) / 16.0);
         int maxSecZ = (int) Math.floor((center.z + maxRadius) / 16.0);
-
         int bottom = world.getBottomSectionCoord();
         int top = world.getTopSectionCoord();
 
         List<double[]> scored = new ArrayList<>();
-        for (int cx = minSec; cx <= maxSec; cx++) {
+        for (int cx = minSecX; cx <= maxSecX; cx++) {
             for (int cz = minSecZ; cz <= maxSecZ; cz++) {
                 for (int cy = bottom; cy < top; cy++) {
                     double sx = cx * 16.0 + 8;
@@ -70,9 +68,13 @@ public class ShockFront {
             long[] t = pending.get(i);
             erase((int) t[0], (int) t[1], (int) t[2]);
         }
-        radius = Math.sqrt(Math.pow((int) pending.get(end - 1)[0] * 16.0 + 8 - center.x, 2)
-                + Math.pow((int) pending.get(end - 1)[1] * 16.0 + 8 - center.y, 2)
-                + Math.pow((int) pending.get(end - 1)[2] * 16.0 + 8 - center.z, 2));
+
+        long[] last = pending.get(end - 1);
+        double dx = (last[0] * 16.0 + 8) - center.x;
+        double dy = (last[1] * 16.0 + 8) - center.y;
+        double dz = (last[2] * 16.0 + 8) - center.z;
+        radius = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
         cursor = end;
         return true;
     }
@@ -84,17 +86,15 @@ public class ShockFront {
             WorldChunk chunk = world.getChunk(sectionX, sectionZ);
             int index = world.getSectionIndex(sectionY << 4);
             if (index < 0) return;
-            ChunkSection[] sections = ((ChunkAccessor) chunk).skyrend$getSections();
-            if (index >= sections.length) return;
-            ChunkSection section = sections[index];
+
+            ChunkSection section = chunk.getSection(index);
             if (section == null || section.isEmpty()) return;
 
             section.getBlockStateContainer().fill(Blocks.AIR.getDefaultState());
 
             BlockPos marker = new BlockPos(sectionX << 4, sectionY << 4, sectionZ << 4);
             world.getChunkManager().markForUpdate(marker);
-        } catch (Throwable t) {
-            // 单个 section 失败不影响整体
+        } catch (Throwable ignored) {
         }
     }
 }
