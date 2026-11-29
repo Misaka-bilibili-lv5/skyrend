@@ -8,7 +8,8 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.skyrend.Skyrend"]
+    "main": ["dev.skyrend.Skyrend"],
+    "client": ["dev.skyrend.client.SkyrendClient"]
   },
   "depends": {
     "fabricloader": ">=0.15",
