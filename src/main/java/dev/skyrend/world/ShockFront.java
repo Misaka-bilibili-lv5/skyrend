@@ -1,0 +1,100 @@
+package dev.skyrend.world;
+
+import dev.skyrend.mixin.ChunkAccessor;
+import net.minecraft.block.Blocks;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class ShockFront {
+
+    private static final int SECTIONS_PER_TICK = 64;
+
+    private final ServerWorld world;
+    private final Vec3d center;
+    private final double maxRadius;
+    private final List<long[]> pending = new ArrayList<>();
+    private int cursor = 0;
+    private double radius = 0;
+
+    public ShockFront(ServerWorld world, Vec3d center, double maxRadius) {
+        this.world = world;
+        this.center = center;
+        this.maxRadius = maxRadius;
+        buildTargets();
+    }
+
+    private void buildTargets() {
+        int minSec = (int) Math.floor((center.x - maxRadius) / 16.0);
+        int maxSec = (int) Math.floor((center.x + maxRadius) / 16.0);
+        int minSecZ = (int) Math.floor((center.z - maxRadius) / 16.0);
+        int maxSecZ = (int) Math.floor((center.z + maxRadius) / 16.0);
+
+        int bottom = world.getBottomSectionCoord();
+        int top = world.getTopSectionCoord();
+
+        List<double[]> scored = new ArrayList<>();
+        for (int cx = minSec; cx <= maxSec; cx++) {
+            for (int cz = minSecZ; cz <= maxSecZ; cz++) {
+                for (int cy = bottom; cy < top; cy++) {
+                    double sx = cx * 16.0 + 8;
+                    double sy = cy * 16.0 + 8;
+                    double sz = cz * 16.0 + 8;
+                    double dx = sx - center.x;
+                    double dy = sy - center.y;
+                    double dz = sz - center.z;
+                    double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    if (d <= maxRadius) {
+                        scored.add(new double[]{d, cx, cy, cz});
+                    }
+                }
+            }
+        }
+        scored.sort(Comparator.comparingDouble(a -> a[0]));
+        for (double[] a : scored) {
+            pending.add(new long[]{(long) a[1], (long) a[2], (long) a[3]});
+        }
+    }
+
+    public boolean tick() {
+        if (cursor >= pending.size()) return false;
+
+        int end = Math.min(cursor + SECTIONS_PER_TICK, pending.size());
+        for (int i = cursor; i < end; i++) {
+            long[] t = pending.get(i);
+            erase((int) t[0], (int) t[1], (int) t[2]);
+        }
+        radius = Math.sqrt(Math.pow((int) pending.get(end - 1)[0] * 16.0 + 8 - center.x, 2)
+                + Math.pow((int) pending.get(end - 1)[1] * 16.0 + 8 - center.y, 2)
+                + Math.pow((int) pending.get(end - 1)[2] * 16.0 + 8 - center.z, 2));
+        cursor = end;
+        return true;
+    }
+
+    public double getRadius() { return radius; }
+
+    private void erase(int sectionX, int sectionY, int sectionZ) {
+        try {
+            WorldChunk chunk = world.getChunk(sectionX, sectionZ);
+            int index = world.getSectionIndex(sectionY << 4);
+            if (index < 0) return;
+            ChunkSection[] sections = ((ChunkAccessor) chunk).skyrend$getSections();
+            if (index >= sections.length) return;
+            ChunkSection section = sections[index];
+            if (section == null || section.isEmpty()) return;
+
+            section.getBlockStateContainer().fill(Blocks.AIR.getDefaultState());
+
+            BlockPos marker = new BlockPos(sectionX << 4, sectionY << 4, sectionZ << 4);
+            world.getChunkManager().markForUpdate(marker);
+        } catch (Throwable t) {
+            // 单个 section 失败不影响整体
+        }
+    }
+}
