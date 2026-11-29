@@ -1,5 +1,6 @@
 package dev.skyrend.item;
 
+import dev.skyrend.client.FirmamentRenderer;
 import dev.skyrend.combat.VerdictDamage;
 import dev.skyrend.world.FirmamentEngine;
 import net.minecraft.entity.LivingEntity;
@@ -31,7 +32,9 @@ public class VerdictOfFirmamentItem extends Item {
 
     @Override
     public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
-        if (!world.isClient && user instanceof ServerPlayerEntity p) {
+        if (world.isClient) {
+            FirmamentRenderer.start(user.getPos(), FirmamentEngine.RADIUS);
+        } else if (user instanceof ServerPlayerEntity p) {
             FirmamentEngine.castSkyfall(p);
             p.getServerWorld().playSound(null, p.getBlockPos(),
                 SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.PLAYERS, 4.0f, 0.5f);
