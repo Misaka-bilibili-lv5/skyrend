@@ -28,12 +28,12 @@ jobs:
           sed -i 's|mappings loom.officialMojangMappings()|mappings "net.fabricmc:yarn:1.21.1+build.3:v2"|' build.gradle
           sed -i '/splitEnvironmentSourceSets()/d' build.gradle
           sed -i '/sourceSet sourceSets.client/d' build.gradle
+          sed -i 's|^org.gradle.configuration-cache=.*|org.gradle.configuration-cache=false|' gradle.properties
+          sed -i '/withSourcesJar()/d' build.gradle
           echo "===== gradle.properties ====="
           cat gradle.properties
-          echo "===== build.gradle 开头 ====="
-          head -12 build.gradle
-          echo "===== wrapper ====="
-          cat gradle/wrapper/gradle-wrapper.properties
+          echo "===== build.gradle ====="
+          cat build.gradle
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: |
           chmod +x ./gradlew
-          ./gradlew build --no-daemon --stacktrace
+          ./gradlew build --no-daemon --stacktrace --no-configuration-cache
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
