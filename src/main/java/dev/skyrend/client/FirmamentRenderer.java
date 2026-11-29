@@ -33,7 +33,7 @@ public final class FirmamentRenderer {
         BEAMS.add(new Beam(center, System.currentTimeMillis(), maxRadius));
     }
 
-    public static void render(MatrixStack matrices, Vec3d camPos, float tickDelta) {
+    public static void render(MatrixStack matrices, Vec3d camPos) {
         long now = System.currentTimeMillis();
         BEAMS.removeIf(b -> now - b.t0 > LIFE_MS);
         if (BEAMS.isEmpty()) return;
