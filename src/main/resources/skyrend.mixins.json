@@ -1,14 +1,8 @@
 {
-	"required": true,
-	"package": "dev.skyrend.mixin",
-	"compatibilityLevel": "JAVA_21",
-	"mixins": [
-		"ExampleMixin"
-	],
-	"injectors": {
-		"defaultRequire": 1
-	},
-	"overwrites": {
-		"requireAnnotations": true
-	}
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.skyrend.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ChunkAccessor"],
+  "injectors": { "defaultRequire": 1 }
 }
