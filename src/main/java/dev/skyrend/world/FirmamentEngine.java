@@ -1,5 +1,6 @@
 package dev.skyrend.world;
 
+import dev.skyrend.fx.FirmamentFx;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -11,7 +12,7 @@ import java.util.List;
 
 public final class FirmamentEngine {
 
-    public static final double RADIUS = 32.0;
+    public static final double RADIUS = 48.0;
 
     private static final List<ShockFront> ACTIVE = new ArrayList<>();
 
@@ -21,6 +22,7 @@ public final class FirmamentEngine {
         ServerWorld world = player.getServerWorld();
         Vec3d center = player.getPos();
         ACTIVE.add(new ShockFront(world, center, RADIUS));
+        FirmamentFx.burst(world, center, RADIUS);
     }
 
     public static void tick(MinecraftServer server) {
