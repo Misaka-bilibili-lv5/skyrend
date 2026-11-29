@@ -11,6 +11,7 @@
     "main": ["dev.skyrend.Skyrend"],
     "client": ["dev.skyrend.client.SkyrendClient"]
   },
+  "mixins": ["skyrend.mixins.json"],
   "depends": {
     "fabricloader": ">=0.15",
     "fabric-api": "*",
