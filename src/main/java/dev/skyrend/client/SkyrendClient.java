@@ -8,7 +8,7 @@ public class SkyrendClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx ->
-            FirmamentRenderer.render(ctx.matrixStack(), ctx.camera().getPos(), ctx.tickDelta())
+            FirmamentRenderer.render(ctx.matrixStack(), ctx.camera().getPos())
         );
     }
 }
