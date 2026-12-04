@@ -154,6 +154,7 @@ public final class FirmamentRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        boolean any = false;
 
         for (Beam b : BEAMS) {
             if (b.domain) continue;
@@ -174,16 +175,15 @@ public final class FirmamentRenderer {
                 for (int i = 0; i < seg; i++) {
                     double a0 = (i * TAU) / seg;
                     double a1 = ((i + 1) * TAU) / seg;
-                    float a0f = 0.85f * fade;
-                    float a1f = 0.85f * fade;
 
                     float w0 = 0.5f + 0.5f * (float) Math.sin(a0 * 7.0 + age * 9.0);
                     float w1 = 0.5f + 0.5f * (float) Math.sin(a1 * 7.0 + age * 9.0);
 
-                    buf.vertex(mat, (float) (px + Math.cos(a0) * radius), (float) py, (float) (pz + Math.sin(a0) * radius)).color(0.95f, 0.80f, 1.0f, a0f * w0);
-                    buf.vertex(mat, (float) (px + Math.cos(a1) * radius), (float) py, (float) (pz + Math.sin(a1) * radius)).color(0.95f, 0.80f, 1.0f, a1f * w1);
+                    buf.vertex(mat, (float) (px + Math.cos(a0) * radius), (float) py, (float) (pz + Math.sin(a0) * radius)).color(0.95f, 0.80f, 1.0f, 0.85f * fade * w0);
+                    buf.vertex(mat, (float) (px + Math.cos(a1) * radius), (float) py, (float) (pz + Math.sin(a1) * radius)).color(0.95f, 0.80f, 1.0f, 0.85f * fade * w1);
                     buf.vertex(mat, (float) (px + Math.cos(a1) * innerR), (float) (py + wallH), (float) (pz + Math.sin(a1) * innerR)).color(0.60f, 0.30f, 1.0f, 0.0f);
                     buf.vertex(mat, (float) (px + Math.cos(a0) * innerR), (float) (py + wallH), (float) (pz + Math.sin(a0) * innerR)).color(0.60f, 0.30f, 1.0f, 0.0f);
+                    any = true;
                 }
             }
 
@@ -201,13 +201,15 @@ public final class FirmamentRenderer {
                     double rr = Math.sqrt(Math.max(0.0, pr * pr - h * h));
                     if (rr < 0.4) continue;
                     ring(buf, mat, px, py + h, pz, rr, Math.max(0.6, rr * 0.05), pa);
+                    any = true;
                 }
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        if (any) {
+            BufferRenderer.drawWithGlobalProgram(buf.end());
+        }
     }
-
     private static void structurePass(Matrix4f mat, Vec3d camPos, long now) {
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         Tessellator tess = Tessellator.getInstance();
