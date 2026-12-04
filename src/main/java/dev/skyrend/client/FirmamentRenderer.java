@@ -340,9 +340,9 @@ public final class FirmamentRenderer {
 
     private static void texturePass(Matrix4f mat, Vec3d camPos, long now) {
         Tessellator tess = Tessellator.getInstance();
-
         RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
 
+        boolean anyBeam = false;
         RenderSystem.setShaderTexture(0, BEAM_TEX);
         BufferBuilder bb = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
 
@@ -361,11 +361,13 @@ public final class FirmamentRenderer {
 
             if (b.domain) {
                 beamQuad(bb, mat, px, pz, py - 1, py + 16, 3.0, 0.8f, 0.5f, 1.0f, fade * 0.5f);
+                anyBeam = true;
                 continue;
             }
 
             beamQuad(bb, mat, px, pz, bottom, top, 13.0, 0.85f, 0.55f, 1.0f, fade * 0.55f);
             beamQuad(bb, mat, px, pz, bottom, top, 3.4, 1.00f, 0.92f, 1.0f, fade * 1.05f * pulse);
+            anyBeam = true;
 
             int subCount = b.transcendent ? 12 : 6;
             for (int i = 0; i < subCount; i++) {
@@ -401,8 +403,11 @@ public final class FirmamentRenderer {
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(bb.end());
+        if (anyBeam) {
+            BufferRenderer.drawWithGlobalProgram(bb.end());
+        }
 
+        boolean anyGlow = false;
         RenderSystem.setShaderTexture(0, GLOW_TEX);
         BufferBuilder gb = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
 
@@ -418,12 +423,14 @@ public final class FirmamentRenderer {
 
             if (b.domain) {
                 glowFlat(gb, mat, px, py + 0.3, pz, b.maxRadius, 0.7f, 0.4f, 1.0f, fade * 0.6f);
+                anyGlow = true;
                 continue;
             }
 
             glowFlat(gb, mat, px, py + 0.3, pz, 34.0, 0.85f, 0.55f, 1.0f, fade * 0.85f);
             glowFlat(gb, mat, px, py + 2.0, pz, 12.0, 1.00f, 0.95f, 1.0f, fade * pulse);
             glowFlat(gb, mat, px, 300 - py, pz, 90.0, 0.60f, 0.28f, 1.0f, fade * 0.45f);
+            anyGlow = true;
 
             for (int i = 0; i < 7; i++) {
                 double f = i / 6.0;
@@ -434,8 +441,11 @@ public final class FirmamentRenderer {
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(gb.end());
+        if (anyGlow) {
+            BufferRenderer.drawWithGlobalProgram(gb.end());
+        }
 
+        boolean anySpark = false;
         RenderSystem.setShaderTexture(0, SPARK_TEX);
         BufferBuilder sb = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
 
@@ -464,10 +474,13 @@ public final class FirmamentRenderer {
                 float al = fade * 0.9f * (1.0f - (float) (rise / 95.0));
                 if (al <= 0.02f) continue;
                 sparkQuad(sb, mat, px + ox, yy, pz + oz, sz, al);
+                anySpark = true;
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(sb.end());
+        if (anySpark) {
+            BufferRenderer.drawWithGlobalProgram(sb.end());
+        }
     }
 
     private static void sparkQuad(BufferBuilder buf, Matrix4f mat,
