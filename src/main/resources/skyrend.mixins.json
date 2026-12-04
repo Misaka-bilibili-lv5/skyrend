@@ -6,7 +6,8 @@
   "mixins": [],
   "client": [
     "ClientWorldMixin",
-    "CameraMixin"
+    "CameraMixin",
+    "GameRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }
