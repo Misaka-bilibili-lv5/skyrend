@@ -1,5 +1,6 @@
 package dev.skyrend.client;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
@@ -8,6 +9,7 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
@@ -18,6 +20,9 @@ public final class FirmamentRenderer {
 
     private static final long LIFE_MS = 20000L;
     private static final double TAU = Math.PI * 2.0;
+
+    private static final Identifier BEAM_TEX = Identifier.of("skyrend", "textures/effect/beam.png");
+    private static final Identifier GLOW_TEX = Identifier.of("skyrend", "textures/effect/glow.png");
 
     private static final class Beam {
         final Vec3d center;
@@ -75,12 +80,23 @@ public final class FirmamentRenderer {
 
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
 
+        solidPass(mat, camPos, now);
+
+        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        texturePass(mat, camPos, now);
+        RenderSystem.defaultBlendFunc();
+
+        RenderSystem.depthMask(true);
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+    }
+
+    private static void solidPass(Matrix4f mat, Vec3d camPos, long now) {
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         Tessellator tess = Tessellator.getInstance();
         BufferBuilder buf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
 
@@ -92,7 +108,6 @@ public final class FirmamentRenderer {
             double px = b.center.x - camPos.x;
             double py = b.center.y - camPos.y;
             double pz = b.center.z - camPos.z;
-
             double bottom = -70 - py;
             double top = 360 - py;
             float pulse = (float) (0.76 + 0.24 * Math.sin(age * 17.0));
@@ -101,69 +116,70 @@ public final class FirmamentRenderer {
             if (b.domain) {
                 for (int i = 0; i < 3; i++) {
                     double rr = b.maxRadius * (1.0 - i * 0.12);
-                    float aa = fade * (0.45f - i * 0.10f);
-                    ring(buf, mat, px, py + 0.3 + i * 0.15, pz, rr, rr * 0.06 + 0.6, aa);
-                }
-                for (int i = 0; i < 24; i++) {
-                    double a = hash2(i, 41) * TAU + age * 0.5;
-                    double dd = b.maxRadius * (0.4 + hash2(i, 42) * 0.6);
-                    double ox = Math.cos(a) * dd;
-                    double oz = Math.sin(a) * dd;
-                    cylinderFlow(buf, mat, px + ox, pz + oz, 0.6, py - 1, py + 14,
-                        0.85f, 0.65f, 1.0f, fade * 0.4f, age + i, 6, 6);
+                    ring(buf, mat, px, py + 0.3 + i * 0.15, pz, rr, rr * 0.06 + 0.6, fade * (0.45f - i * 0.10f));
                 }
                 continue;
             }
 
             for (int i = 0; i < 4; i++) {
-                double rr = 34 + i * 20;
-                float aa = fade * (0.34f - i * 0.07f);
-                if (aa > 0.005f) ring(buf, mat, px, 300 - py, pz, rr, rr * 0.11, aa);
-            }
-
-            for (int i = 0; i < 4; i++) {
                 double rr = radius * (1.0 - i * 0.16);
                 if (rr < 0.5) continue;
-                float aa = fade * (0.62f - i * 0.13f);
-                ring(buf, mat, px, py + 0.25 + i * 0.10, pz, rr, rr * 0.10 + 0.8, aa);
+                ring(buf, mat, px, py + 0.25 + i * 0.10, pz, rr, rr * 0.10 + 0.8, fade * (0.62f - i * 0.13f));
             }
 
-            for (int i = 0; i < 8; i++) {
-                double f = i / 7.0;
-                double yy = py - 3.5 + f * 11.0;
-                double rr = 6.5 * Math.sin(f * Math.PI);
-                if (rr < 0.4) continue;
-                ring(buf, mat, px, yy, pz, rr, rr * 0.50, 0.55f * fade * pulse);
+            cylinder(buf, mat, px, pz, 2.6, bottom, top, 0.90f, 0.60f, 1.00f, 0.30f * fade, 14);
+            cylinder(buf, mat, px, pz, 0.7, bottom, top, 1.00f, 1.00f, 1.00f, (float) (0.75 * fade * pulse), 8);
+        }
+
+        BufferRenderer.drawWithGlobalProgram(buf.end());
+    }
+
+    private static void texturePass(Matrix4f mat, Vec3d camPos, long now) {
+        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        Tessellator tess = Tessellator.getInstance();
+
+        RenderSystem.setShaderTexture(0, BEAM_TEX);
+        BufferBuilder bb = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+
+        for (Beam b : BEAMS) {
+            double age = (now - b.t0) / 1000.0;
+            double life = 1.0 - Math.min(1.0, (now - b.t0) / (double) LIFE_MS);
+            double radius = Math.min(b.maxRadius, age * 26.0);
+
+            double px = b.center.x - camPos.x;
+            double py = b.center.y - camPos.y;
+            double pz = b.center.z - camPos.z;
+            double bottom = -70 - py;
+            double top = 360 - py;
+            float fade = (float) life;
+            float pulse = (float) (0.80 + 0.20 * Math.sin(age * 17.0));
+
+            if (b.domain) {
+                beamQuad(bb, mat, px, pz, py - 1, py + 16, 3.0, 0.8f, 0.5f, 1.0f, fade * 0.5f);
+                continue;
             }
 
-            cylinder(buf, mat, px, pz, 15.0, bottom, top, 0.44f, 0.12f, 1.00f, 0.20f * fade, 24);
-            cylinderFlow(buf, mat, px, pz, 4.2, bottom, top, 0.80f, 0.44f, 1.00f, 0.72f * fade, age, 18, 16);
-            cylinderFlow(buf, mat, px, pz, 2.2, bottom, top, 1.00f, 0.97f, 1.00f, 1.05f * fade, age, 14, 20);
-            cylinder(buf, mat, px, pz, 0.9, bottom, top, 1.00f, 1.00f, 1.00f, (float) (1.15 * fade * pulse), 10);
+            beamQuad(bb, mat, px, pz, bottom, top, 13.0, 0.85f, 0.55f, 1.0f, fade * 0.55f);
+            beamQuad(bb, mat, px, pz, bottom, top, 3.4, 1.00f, 0.92f, 1.0f, fade * 1.05f * pulse);
 
             int subCount = b.transcendent ? 12 : 6;
             for (int i = 0; i < subCount; i++) {
                 double a = hash2(i, 1) * TAU;
                 double d = 11.0 + hash2(i, 2) * (b.maxRadius * 0.85);
-                double ox = Math.cos(a) * d;
-                double oz = Math.sin(a) * d;
                 double hTop = py + 60.0 + hash2(i, 3) * (top - py) * 0.85;
                 double w = 1.8 + hash2(i, 5) * 3.4;
-                float aw = fade * 0.62f * (0.55f + (float) hash2(i, 4) * 0.45f);
-                cylinderFlow(buf, mat, px + ox, pz + oz, w, bottom, hTop,
-                    0.82f, 0.40f, 1.00f, aw, age + i, 10, 12);
+                float aw = fade * 0.55f * (0.5f + (float) hash2(i, 4) * 0.5f);
+                beamQuad(bb, mat, px + Math.cos(a) * d, pz + Math.sin(a) * d,
+                    bottom, hTop, w, 0.80f, 0.40f, 1.0f, aw);
             }
 
-            for (int i = 0; i < 18; i++) {
+            for (int i = 0; i < 60; i++) {
                 double a = hash2(i, 11) * TAU;
-                double d = hash2(i, 12) * radius * 0.95;
-                double ox = Math.cos(a) * d;
-                double oz = Math.sin(a) * d;
-                double hTop = py + 8.0 + hash2(i, 13) * 30.0;
-                double w = 0.5 + hash2(i, 14) * 1.1;
-                float aw = fade * 0.72f * pulse;
-                cylinderFlow(buf, mat, px + ox, pz + oz, w, py - 2.5, hTop,
-                    1.00f, 0.85f, 1.00f, aw, age + i * 0.7, 6, 8);
+                double d = hash2(i, 12) * radius * 1.05;
+                double hTop = py + 6.0 + hash2(i, 13) * 46.0;
+                double w = 0.4 + hash2(i, 14) * 1.0;
+                beamQuad(bb, mat, px + Math.cos(a) * d, pz + Math.sin(a) * d,
+                    py - 2.5, hTop, w, 1.00f, 0.85f, 1.0f, fade * 0.62f * pulse);
             }
 
             int maxAftershocks = b.transcendent ? 40 : 20;
@@ -175,18 +191,69 @@ public final class FirmamentRenderer {
                 float la = (float) (1.0 - localAge / 2.2);
                 double a = hash2(i, 21) * TAU;
                 double d = hash2(i, 22) * b.maxRadius;
-                double ox = Math.cos(a) * d;
-                double oz = Math.sin(a) * d;
-                cylinderFlow(buf, mat, px + ox, pz + oz, 1.3, py - 2.0, py + 90.0,
-                    0.92f, 0.62f, 1.00f, la * 0.75f, age, 8, 8);
+                beamQuad(bb, mat, px + Math.cos(a) * d, pz + Math.sin(a) * d,
+                    py - 2.0, py + 90.0, 1.6, 0.92f, 0.62f, 1.00f, la * 0.80f);
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        BufferRenderer.drawWithGlobalProgram(bb.end());
 
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        RenderSystem.setShaderTexture(0, GLOW_TEX);
+        BufferBuilder gb = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+
+        for (Beam b : BEAMS) {
+            double age = (now - b.t0) / 1000.0;
+            double life = 1.0 - Math.min(1.0, (now - b.t0) / (double) LIFE_MS);
+            double radius = Math.min(b.maxRadius, age * 26.0);
+
+            double px = b.center.x - camPos.x;
+            double py = b.center.y - camPos.y;
+            double pz = b.center.z - camPos.z;
+            float fade = (float) life;
+            float pulse = (float) (0.80 + 0.20 * Math.sin(age * 17.0));
+
+            if (b.domain) {
+                glowFlat(gb, mat, px, py + 0.3, pz, b.maxRadius, 0.7f, 0.4f, 1.0f, fade * 0.6f);
+                continue;
+            }
+
+            glowFlat(gb, mat, px, py + 0.3, pz, 34.0, 0.85f, 0.55f, 1.0f, fade * 0.85f);
+            glowFlat(gb, mat, px, py + 2.0, pz, 12.0, 1.00f, 0.95f, 1.0f, fade * pulse);
+            glowFlat(gb, mat, px, 300 - py, pz, 90.0, 0.60f, 0.28f, 1.0f, fade * 0.45f);
+
+            for (int i = 0; i < 7; i++) {
+                double f = i / 6.0;
+                double yy = py - 3.0 + f * 10.0;
+                double rr = 8.0 * Math.sin(f * Math.PI);
+                if (rr < 0.5) continue;
+                glowFlat(gb, mat, px, yy, pz, rr, 1.00f, 0.90f, 1.0f, fade * 0.55f * pulse);
+            }
+        }
+
+        BufferRenderer.drawWithGlobalProgram(gb.end());
+    }
+
+    private static void beamQuad(BufferBuilder buf, Matrix4f mat,
+                                 double x, double z, double y0, double y1,
+                                 double hw, float cr, float cg, float cb, float a) {
+        buf.vertex(mat, (float) (x - hw), (float) y1, (float) z).texture(0f, 0f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x + hw), (float) y1, (float) z).texture(1f, 0f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x + hw), (float) y0, (float) z).texture(1f, 1f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x - hw), (float) y0, (float) z).texture(0f, 1f).color(cr, cg, cb, a);
+
+        buf.vertex(mat, (float) x, (float) y1, (float) (z - hw)).texture(0f, 0f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) x, (float) y1, (float) (z + hw)).texture(1f, 0f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) x, (float) y0, (float) (z + hw)).texture(1f, 1f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) x, (float) y0, (float) (z - hw)).texture(0f, 1f).color(cr, cg, cb, a);
+    }
+
+    private static void glowFlat(BufferBuilder buf, Matrix4f mat,
+                                 double x, double y, double z, double rad,
+                                 float cr, float cg, float cb, float a) {
+        buf.vertex(mat, (float) (x - rad), (float) y, (float) (z - rad)).texture(0f, 0f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x - rad), (float) y, (float) (z + rad)).texture(0f, 1f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x + rad), (float) y, (float) (z + rad)).texture(1f, 1f).color(cr, cg, cb, a);
+        buf.vertex(mat, (float) (x + rad), (float) y, (float) (z - rad)).texture(1f, 0f).color(cr, cg, cb, a);
     }
 
     private static void cylinder(BufferBuilder buf, Matrix4f mat,
@@ -209,47 +276,10 @@ public final class FirmamentRenderer {
         }
     }
 
-    private static void cylinderFlow(BufferBuilder buf, Matrix4f mat,
-                                     double cx, double cz, double r,
-                                     double y0, double y1,
-                                     float cr, float cg, float cb,
-                                     float baseAlpha, double time,
-                                     int seg, int bands) {
-        double step = (y1 - y0) / bands;
-        for (int b = 0; b < bands; b++) {
-            double ya = y0 + b * step;
-            double yb = ya + step;
-            double mid = (ya + yb) * 0.5;
-
-            float f0 = (float) (0.40 + 0.60 * Math.sin(mid * 0.26 - time * 15.0));
-            float f1 = (float) (0.40 + 0.60 * Math.sin((mid + step * 0.5) * 0.26 - time * 15.0));
-            float a0 = baseAlpha * f0;
-            float a1 = baseAlpha * f1;
-
-            for (int i = 0; i < seg; i++) {
-                double ang0 = (i * TAU) / seg;
-                double ang1 = ((i + 1) * TAU) / seg;
-
-                double warp0 = 1.0 + 0.16 * Math.sin(ang0 * 5.0 + time * 3.2);
-                double warp1 = 1.0 + 0.16 * Math.sin(ang1 * 5.0 + time * 3.2);
-
-                double x0 = cx + Math.cos(ang0) * r * warp0;
-                double z0 = cz + Math.sin(ang0) * r * warp0;
-                double x1 = cx + Math.cos(ang1) * r * warp1;
-                double z1 = cz + Math.sin(ang1) * r * warp1;
-
-                buf.vertex(mat, (float) x0, (float) ya, (float) z0).color(cr, cg, cb, a0);
-                buf.vertex(mat, (float) x1, (float) ya, (float) z1).color(cr, cg, cb, a0);
-                buf.vertex(mat, (float) x1, (float) yb, (float) z1).color(cr, cg, cb, a1);
-                buf.vertex(mat, (float) x0, (float) yb, (float) z0).color(cr, cg, cb, a1);
-            }
-        }
-    }
-
     private static void ring(BufferBuilder buf, Matrix4f mat,
                              double cx, double cy, double cz,
                              double radius, double width, float alpha) {
-        int seg = 96;
+        int seg = 72;
         for (int i = 0; i < seg; i++) {
             double a0 = (i * TAU) / seg;
             double a1 = ((i + 1) * TAU) / seg;
