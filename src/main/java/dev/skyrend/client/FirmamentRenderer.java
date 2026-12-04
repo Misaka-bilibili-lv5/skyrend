@@ -164,10 +164,56 @@ public final class FirmamentRenderer {
                 continue;
             }
 
+            // === 悬浮核心：末影水晶式框架 + 潮涌核心式环 ===
+            double coreY = py + 16.0 + Math.sin(age * 1.1) * 1.6;
+
+            Matrix4f mc = new Matrix4f(mat);
+            mc.translate((float) px, (float) coreY, (float) pz);
+            mc.rotateY((float) (age * 1.4));
+            mc.rotateX((float) (age * 0.9));
+            mc.scale(3.4f);
+            box(buf, mc, 1.0f, 0.95f, 1.0f, fade * 0.95f * pulse);
+
+            Matrix4f mi = new Matrix4f(mat);
+            mi.translate((float) px, (float) coreY, (float) pz);
+            mi.rotateY((float) (-age * 2.1));
+            mi.rotateZ((float) (age * 1.6));
+            mi.scale(1.6f);
+            box(buf, mi, 0.85f, 0.52f, 1.0f, fade * 0.90f);
+
+            for (int ring = 0; ring < 2; ring++) {
+                double ry = ring == 0 ? 6.5 : 9.0;
+                double swing = ring == 0 ? age * 0.80 : -age * 1.10;
+                float ra = ring == 0 ? 0.90f : 0.62f;
+                for (int i = 0; i < 4; i++) {
+                    double ang = i * Math.PI * 0.5 + swing;
+                    Matrix4f mr = new Matrix4f(mat);
+                    mr.translate((float) (px + Math.cos(ang) * ry), (float) coreY, (float) (pz + Math.sin(ang) * ry));
+                    mr.rotateY((float) (-ang));
+                    mr.scale(0.55f, 0.55f, (float) (ry * 1.35));
+                    box(buf, mr, 0.95f, 0.75f, 1.0f, fade * ra);
+                }
+            }
+
+            for (int i = 0; i < 3; i++) {
+                double rr = 11.0 + i * 3.6;
+                double yy = coreY + Math.sin(age * 1.3 + i * 1.2) * 2.6;
+                double dir = (i % 2 == 0) ? 1.0 : -1.0;
+                for (int k = 0; k < 8; k++) {
+                    double ang = (k / 8.0) * TAU + age * (0.55 + i * 0.35) * dir;
+                    Matrix4f mr = new Matrix4f(mat);
+                    mr.translate((float) (px + Math.cos(ang) * rr), (float) yy, (float) (pz + Math.sin(ang) * rr));
+                    mr.rotateY((float) (-ang));
+                    mr.scale(0.5f, 0.5f, 2.5f);
+                    box(buf, mr, 0.90f, 0.62f, 1.0f, fade * 0.70f);
+                }
+            }
+
+            // === 空间碎片 ===
             int shards = b.transcendent ? 52 : 30;
             for (int i = 0; i < shards; i++) {
                 double a = hash2(i, 61) * TAU;
-                double d = 5.0 + hash2(i, 62) * radius * 1.15;
+                double d = 16.0 + hash2(i, 62) * radius * 1.10;
                 double baseY = py - 4.0 + hash2(i, 63) * 34.0;
                 double spin = age * (0.9 + hash2(i, 64) * 2.8);
                 double s = 0.35 + hash2(i, 65) * 1.9;
@@ -184,6 +230,7 @@ public final class FirmamentRenderer {
                 box(buf, mm, 1.0f, 0.88f, 1.0f, fade * 0.85f * pulse);
             }
 
+            // === 螺旋能量丝 ===
             for (int s = 0; s < 6; s++) {
                 double baseAng = (s / 6.0) * TAU;
                 int segs = 56;
@@ -205,6 +252,7 @@ public final class FirmamentRenderer {
                 }
             }
 
+            // === 地面符文环 ===
             for (int i = 0; i < 18; i++) {
                 double a = (i / 18.0) * TAU + age * 0.5;
                 double d = 26.0;
